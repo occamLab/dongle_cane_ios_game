@@ -1,0 +1,74 @@
+[
+  {
+    "id": "yankee-doodle",
+    "title": "Yankee Doodle",
+    "file": "yankee-doodle.m4a",
+    "composer": "Traditional",
+    "performer": "U.S. Air Force Heritage of America Band",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Yankee_Doodle_-_Concert_Band_-_United_States_Air_Force_Heritage_of_America_Band.mp3"
+  },
+  {
+    "id": "stars-and-stripes-forever",
+    "title": "The Stars and Stripes Forever",
+    "file": "stars-and-stripes-forever.m4a",
+    "composer": "John Philip Sousa",
+    "performer": "United States Marine Band",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Sousa%27s_%22The_Stars_and_Stripes_Forever%22_-_United_States_Marine_Band_(2017).mp3"
+  },
+  {
+    "id": "washington-post",
+    "title": "The Washington Post March",
+    "file": "washington-post.m4a",
+    "composer": "John Philip Sousa",
+    "performer": "United States Marine Band",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Sousa%27s_%22The_Washington_Post%22_-_United_States_Marine_Band_(2017).mp3"
+  },
+  {
+    "id": "liberty-bell",
+    "title": "The Liberty Bell March",
+    "file": "liberty-bell.m4a",
+    "composer": "John Philip Sousa",
+    "performer": "United States Marine Band",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Sousa_The_Liberty_Bell_United_States_Marine_Band.ogg"
+  },
+  {
+    "id": "american-patrol",
+    "title": "American Patrol",
+    "file": "american-patrol.m4a",
+    "composer": "Frank W. Meacham",
+    "performer": "United States Marine Band",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:American_Patrol_Meacham_United_States_Marine_Band.ogg"
+  },
+  {
+    "id": "maple-leaf-rag",
+    "title": "Maple Leaf Rag",
+    "file": "maple-leaf-rag.m4a",
+    "composer": "Scott Joplin",
+    "performer": "U.S. Air Force Band Strolling Strings",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Maple_Leaf_Rag_-_Strolling_Strings_-_United_States_Air_Force_Band.mp3"
+  },
+  {
+    "id": "sunflower-slow-drag",
+    "title": "Sunflower Slow Drag",
+    "file": "sunflower-slow-drag.m4a",
+    "composer": "Scott Joplin and Scott Hayden",
+    "performer": "United States Marine Band",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:%22Sunflower_Slow_Drag%22_performed_by_the_United_States_Marine_Band_in_May_1994.mp3"
+  },
+  {
+    "id": "eine-kleine-nachtmusik",
+    "title": "Eine kleine Nachtmusik (1st movement)",
+    "file": "eine-kleine-nachtmusik.m4a",
+    "composer": "Wolfgang Amadeus Mozart",
+    "performer": "Musopen (European Archive)",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Mozart_K525_Serenade_in_G_Major_1_-_Allegro.ogg"
+  }
+]

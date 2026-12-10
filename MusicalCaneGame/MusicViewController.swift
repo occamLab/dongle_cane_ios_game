@@ -58,9 +58,33 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
     var musicPlayPeriod:Double!
     @IBOutlet weak var currentSongButton: UIButton!
     @IBAction func currentSongButtonPressed(_ sender: Any) {
-        UIApplication.shared.open(URL(string: "music://")!)
+        // Only Apple Music songs have somewhere to go; built-in songs live in the app.
+        if musicSelection.needsAppleMusic {
+            UIApplication.shared.open(URL(string: "music://")!)
+        } else if case .otherApp = musicSelection {
+            showOtherAppHelp()
+        }
     }
-    let mp = MPMusicPlayerController.systemMusicPlayer
+
+    @objc func showOtherAppHelp() {
+        OtherAppMusicHelpViewController.present(from: self)
+    }
+
+    /// Shows a Help button (and tap-for-help on the song button) when the
+    /// profile plays music from another app.
+    private func updateHelpAffordances() {
+        if case .otherApp = musicSelection {
+            let help = UIBarButtonItem(title: "Help", style: .plain, target: self, action: #selector(showOtherAppHelp))
+            help.accessibilityLabel = "Help with music from another app"
+            navigationItem.rightBarButtonItem = help
+            currentSongButton.accessibilityHint = "Shows how to use music from another app."
+        } else {
+            navigationItem.rightBarButtonItem = nil
+            currentSongButton.accessibilityHint = nil
+        }
+    }
+    /// Plays the profile's music, whatever its source. Nil when no song is selected.
+    var musicPlayer: CaneMusicPlayer?
     
     ///Declare db to load options `DUPLICATED`
     let dbInterface = DBInterface.shared
@@ -89,9 +113,9 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
     var selectedProfile:String = "Default User"
     var selectedSongStr: String = "Select Music"
     //Other important variable(s) not explicitly loaded from db
-    var selectedSong:[Int64]?
+    var musicSelection: MusicSelection = .none
     /// Number of the profile's songs that were actually found in the on-device
-    /// music library. If this is 0 while `selectedSong` has ids, the songs can't
+    /// music library. If this is 0 for an Apple Music selection, the songs can't
     /// be played (e.g. Apple Music isn't available on this device).
     var loadedSongItemCount = 0
     /**
@@ -104,27 +128,34 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
         isWheelchairUser = user_row![dbInterface.wheelchair_user]
         stopImmediately = user_row![dbInterface.stop_immediately]
         //Change Music Title
-        if user_row![self.dbInterface.music] != "Select Music" {
-            var myPlaylist = [MPMediaItem]()
-            selectedSong = user_row![self.dbInterface.music_id].split(separator: ",").compactMap({Int64(String($0))})
-            for songPersistentId in selectedSong! {
-                let id = MPMediaPropertyPredicate(value: songPersistentId, forProperty: MPMediaItemPropertyPersistentID)
-                let query = MPMediaQuery(filterPredicates: [id])
-                if let song = query.items?.first {
-                    myPlaylist.append(song)
-                }
+        musicPlayer?.stop()
+        musicPlayer = nil
+        loadedSongItemCount = 0
+        musicSelection = user_row![self.dbInterface.music] != "Select Music"
+            ? MusicSelection(musicID: user_row![self.dbInterface.music_id])
+            : .none
+        switch musicSelection {
+        case .appleMusicLibrary(let persistentIDs):
+            let player = AppleMusicLibraryPlayer(persistentIDs: persistentIDs)
+            loadedSongItemCount = player.loadedItemCount
+            musicPlayer = player
+        case .builtIn(let id):
+            if let song = BuiltInSongCatalog.shared.song(withID: id) {
+                musicPlayer = BuiltInSongPlayer(song: song)
             }
-            loadedSongItemCount = myPlaylist.count
-            mp.setQueue(with: MPMediaItemCollection(items: myPlaylist))
-            mp.repeatMode = .all
-            mp.prepareToPlay()
+        case .otherApp:
+            musicPlayer = OtherAppMusicPlayer()
+        case .none:
+            break
+        }
+        if musicPlayer != nil {
             currentSongButton.isEnabled = true
             currentSongButton.setTitle(user_row![self.dbInterface.music], for: .normal)
-        }else{
-            loadedSongItemCount = 0
+        } else {
             currentSongButton.isEnabled = false
             currentSongButton.setTitle("Please select song on manage profiles screen", for: .normal)
         }
+        updateHelpAffordances()
     }
     
     @IBOutlet weak var musicPlayPeriodSlider: UISlider!
@@ -162,8 +193,12 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
         if controlButton.titleLabel?.text == "Start" {
             // Best-effort Apple Music availability pre-check; the alert is presented
             // by the helper when unavailable.
-            ensureAppleMusicAvailable { [weak self] in
-                self?.startMusicMode()
+            if musicSelection.needsAppleMusic {
+                ensureAppleMusicAvailable { [weak self] in
+                    self?.startMusicMode()
+                }
+            } else {
+                startMusicMode()
             }
         } else if controlButton.titleLabel?.text == "Stop" {
             SweepDataManager.shared.stopAndUploadData()
@@ -176,9 +211,9 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
     private func startMusicMode() {
         if sensorDriver.connectedDevice == nil && witMotion.connectedDevice == nil {
             createAlert(title: "Error", message: "Please connect a sensor on the Manage Sensors page")
-        } else if selectedSong == nil {
+        } else if musicPlayer == nil {
             createAlert(title: "Error", message: "Please select song")
-        } else if loadedSongItemCount == 0 {
+        } else if musicSelection.needsAppleMusic && loadedSongItemCount == 0 {
             // Guaranteed check: the profile has songs saved, but none could be found
             // in the on-device library — typically because Apple Music isn't installed.
             createAlert(title: "Apple Music Required", message: "The selected song couldn't be found on this device. Make sure the Apple Music app is installed and the song is available on this device, then try again.")
@@ -197,6 +232,8 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
             synth.speak(utterance)
             NotificationCenter.default.post(name: Notification.Name(rawValue: connectionStatusChangeRequested), object: true)
             startButtonPressed = true // music mode has started
+            playing = -1
+            musicPlayer?.prepareForSession()
             SweepDataManager.shared.startDataCollection()
         }
     }
@@ -248,7 +285,7 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.handleChangeInAudioRecording(notification:)), name: NSNotification.Name(rawValue: "handleChangeInAudioRecording"), object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.nowPlayingItemChanged(notification:)), name: NSNotification.Name.MPMusicPlayerControllerNowPlayingItemDidChange, object: nil)
-        mp.beginGeneratingPlaybackNotifications()
+        MPMusicPlayerController.systemMusicPlayer.beginGeneratingPlaybackNotifications()
     }
     
     @objc func handleChangeInAudioRecording(notification: NSNotification) {
@@ -262,11 +299,23 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
     }
     
     @objc func nowPlayingItemChanged(notification: NSNotification) {
-        currentSongButton.setTitle(mp.nowPlayingItem?.title, for: .normal)
+        if let player = musicPlayer as? AppleMusicLibraryPlayer {
+            currentSongButton.setTitle(player.nowPlayingTitle, for: .normal)
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {
         createObservers()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // Explain the feature the first time it's used on this device.
+        if case .otherApp = musicSelection,
+           OtherAppMusicHelpViewController.shouldShowAutomatically,
+           presentedViewController == nil {
+            showOtherAppHelp()
+        }
     }
     
     override func viewWillDisappear(_ animated: Bool) {
@@ -285,9 +334,8 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
             readyToSweep()
         } else {
             startButtonPressed = false
-            mp.stop()
-            // queue it up for next time
-            mp.prepareToPlay()
+            // stop and queue it up for next time
+            musicPlayer?.stop()
             // TODO: change the playback to the default once it is done speaking?
             let utterance = AVSpeechUtterance(string: "Finished")
             utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
@@ -326,7 +374,7 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
             // music has stopped but we want to restart it?
             lastGoodSweepTime = Date()
             if playing != shouldPlay {
-                mp.play()
+                musicPlayer?.play()
                 playing = 1
             }
         } else if -lastGoodSweepTime.timeIntervalSinceNow > musicPlayPeriod || stopImmediately {
@@ -338,7 +386,7 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
     @objc func stopPlaying() {
         shouldPlay = -1
         if playing >= 0 {
-            mp.pause()
+            musicPlayer?.pause()
             playing = -1
         }
     }

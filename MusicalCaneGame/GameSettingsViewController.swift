@@ -38,6 +38,10 @@ class GameSettingsViewController: UIViewController {
     var selectedSong: MPMediaItemCollection?
     let myMediaPlayer = MPMusicPlayerApplicationController.applicationQueuePlayer
     var mySong: [UInt64]?
+    /// Set when a built-in song is chosen instead of Apple Music library songs.
+    var builtInSongID: String?
+    /// Set when music will come from another app (Tidal, Spotify…).
+    var useOtherApp = false
     ///Beep Noise Declaration
     @IBOutlet weak var beepNoiseButton: UIButton!
     @IBOutlet weak var selectBeepNoiseText: UILabel!
@@ -107,15 +111,81 @@ class GameSettingsViewController: UIViewController {
         self.present(alert, animated: true, completion: nil)
     }
 
+    /// The music choice to save in the profile.
+    var currentMusicSelection: MusicSelection {
+        if useOtherApp {
+            return .otherApp
+        }
+        if let id = builtInSongID {
+            return .builtIn(id: id)
+        }
+        if let ids = mySong, !ids.isEmpty {
+            return .appleMusicLibrary(persistentIDs: ids)
+        }
+        return .none
+    }
+
     /**
         This function runs when the user elects to change the song.
 
         - Parameter sender: The UI button itself
     */
     @IBAction func chooseMusictrack(_ sender: Any) {
+        let builtInSongs = BuiltInSongCatalog.shared.songs
+        let sheet = UIAlertController(title: "Choose Music",
+                                      message: "Built-in songs work without Apple Music. To use Tidal, Spotify or another app, choose \"\(MusicSelection.otherAppTitle)\" and start your music in that app before pressing Start.",
+                                      preferredStyle: .actionSheet)
+        for song in builtInSongs {
+            let isSelected = builtInSongID == song.id
+            let action = UIAlertAction(title: isSelected ? "\(song.title) ✓" : song.title, style: .default) { [weak self] _ in
+                self?.selectBuiltInSong(song)
+            }
+            if isSelected {
+                action.accessibilityLabel = "\(song.title), selected"
+            }
+            sheet.addAction(action)
+        }
+        sheet.addAction(UIAlertAction(title: "Choose from Apple Music Library…", style: .default) { [weak self] _ in
+            self?.chooseAppleMusicTrack()
+        })
+        let otherAppSelected = useOtherApp
+        let otherApp = UIAlertAction(title: otherAppSelected ? "\(MusicSelection.otherAppTitle) ✓" : MusicSelection.otherAppTitle, style: .default) { [weak self] _ in
+            self?.selectOtherApp()
+        }
+        if otherAppSelected {
+            otherApp.accessibilityLabel = "\(MusicSelection.otherAppTitle), selected"
+        }
+        sheet.addAction(otherApp)
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel, handler: nil))
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = musicTrackPicker
+            popover.sourceRect = musicTrackPicker.bounds
+        }
+        present(sheet, animated: true, completion: nil)
+    }
+
+    func chooseAppleMusicTrack() {
         ensureAppleMusicAvailable { [weak self] in
             self?.presentMusicPicker()
         }
+    }
+
+    func selectOtherApp() {
+        useOtherApp = true
+        builtInSongID = nil
+        mySong = nil
+        selectedSong = nil
+        selectedSongTitle = MusicSelection.otherAppTitle
+        musicTrackPicker.setTitle(selectedSongTitle, for: .normal)
+    }
+
+    func selectBuiltInSong(_ song: BuiltInSong) {
+        useOtherApp = false
+        builtInSongID = song.id
+        mySong = nil
+        selectedSong = nil
+        selectedSongTitle = song.title
+        musicTrackPicker.setTitle(song.title, for: .normal)
     }
 
     func presentMusicPicker() {
@@ -225,7 +295,24 @@ class GameSettingsViewController: UIViewController {
 
         //Change Music Title
         selectedSongTitle = String(user_row![self.dbInterface.music])
-        mySong = user_row![self.dbInterface.music_id].split(separator: ",").compactMap({UInt64(String($0))})
+        switch MusicSelection(musicID: user_row![self.dbInterface.music_id]) {
+        case .builtIn(let id):
+            builtInSongID = id
+            mySong = nil
+            useOtherApp = false
+        case .appleMusicLibrary(let persistentIDs):
+            builtInSongID = nil
+            mySong = persistentIDs
+            useOtherApp = false
+        case .otherApp:
+            builtInSongID = nil
+            mySong = nil
+            useOtherApp = true
+        case .none:
+            builtInSongID = nil
+            mySong = nil
+            useOtherApp = false
+        }
         musicTrackPicker.setTitle(selectedSongTitle, for: .normal)
 
         //For the sliders
@@ -312,7 +399,7 @@ class GameSettingsViewController: UIViewController {
             dbInterface.updateRow(u_name: selectedProfile, u_sweep_width: Double(sweepRangeValue!), u_cane_length: Double(caneLengthValue!),
                 u_music: selectedSongTitle!,
                 u_beep_noise: selectedBeepNoise!,
-                u_music_id: mySong != nil ? mySong!.map({String($0)}).joined(separator: ",") : "",   // serialize as an array
+                u_music_id: currentMusicSelection.musicID,
                 u_sweep_tolerance: Double(sweepToleranceValue),
                 u_wheelchair_user: false,
                 u_stop_immediately: stopImmediatelyValue,
@@ -397,6 +484,8 @@ extension GameSettingsViewController: MPMediaPickerControllerDelegate {
         myMediaPlayer.setQueue(with: mediaItemCollection)
         selectedSong = mediaItemCollection
         mySong = selectedSong?.items.map { $0.persistentID }
+        builtInSongID = nil
+        useOtherApp = false
         selectedSongTitle = selectedSong?.items[0].title
         musicTrackPicker.setTitle(selectedSongTitle, for: .normal)
         mediaPicker.dismiss(animated: true, completion: nil)

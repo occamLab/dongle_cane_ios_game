@@ -28,7 +28,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     
     func pauseAudioPlayers() {
         if window?.rootViewController is MusicViewController {
-            (window?.rootViewController as! MusicViewController).mp.pause()
+            (window?.rootViewController as! MusicViewController).musicPlayer?.pause()
         }
     }
 
