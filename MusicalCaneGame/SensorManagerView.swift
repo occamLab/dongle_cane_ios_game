@@ -10,8 +10,11 @@ class SensorManagerViewController: UIViewController, ObservableObject {
     override func viewDidLoad() {
         super.viewDidLoad()
         addChildViewController(sensorManagerView)
-        sensorManagerView.view.frame = self.view.frame
+        // Track this view's size so the screen fits below the sensor status banner.
+        sensorManagerView.view.frame = view.bounds
+        sensorManagerView.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         self.view.addSubview(sensorManagerView.view)
+        sensorManagerView.didMove(toParentViewController: self)
     }
 }
 
@@ -97,26 +100,8 @@ struct SensorManagerView: View {
                             .buttonStyle(PlainButtonStyle()) // Avoids interference from default button styling
                         }
                     }
-                    // TODO: unify this code (might not be high priority)
-                    
-                    if sensorDriver.connectedDevice != nil {
-                        // Show battery level if a device is connected
-                        if let batteryLevel = sensorDriver.batteryLevel {
-                            VStack {
-                                HStack {
-                                    // Battery Level Indicator
-                                    VStack {
-                                        Text("Battery Level: \(batteryLevel)%")
-                                            .font(.headline)
-                                            .padding(.top)
-
-                                    }
-                                    .padding()
-
-                                }
-                            }
-                        }
-                    }
+                    // Connection status and battery level are shown by the app-wide
+                    // sensor status banner (SensorStatusBanner.swift).
                     if !witMotionDriver.scannedDevices.isEmpty {
                         List(witMotionDriver.scannedDevices, id: \.identifier) { device in
                             HStack {
@@ -131,10 +116,6 @@ struct SensorManagerView: View {
                                         Text(witMotionDriver.newDeviceName)
                                             .font(.headline)
                                             .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                    if let batteryLevel = witMotionDriver.batteryLevel {
-                                            ProgressView(value: Float(batteryLevel) / 100.0)
-                                                .progressViewStyle(LinearProgressViewStyle(tint: .green))
                                     }
                                     // Edit/Confirm button
                                     Button(action: {

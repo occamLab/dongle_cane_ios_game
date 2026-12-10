@@ -102,9 +102,31 @@ class SensorDriver: ObservableObject {
                     
                     self.scheduleBatteryReadings() // Start reading battery level
 //                    self.startQuaternionStreaming()
+
+                    // connectAndSetup's result is a task that completes when the
+                    // connection is lost for any reason (sensor powered off, out of
+                    // range, battery died). Without this, connectedDevice would keep
+                    // pointing at a dead sensor.
+                    task.result?.continueWith { _ in
+                        DispatchQueue.main.async {
+                            self.handleConnectionLost(for: device)
+                        }
+                    }
                 }
             }
         }
+    }
+
+    /// Clears connection state after the connection to `device` drops. Does nothing
+    /// if the app has already moved on (e.g. after an intentional `disconnect()`).
+    private func handleConnectionLost(for device: MetaWear) {
+        guard connectedDevice === device else { return }
+        print("Lost connection to \(device.name)")
+        // The on-board battery timer is gone along with the connection.
+        batteryTimer = nil
+        connectedDevice = nil
+        batteryLevel = nil
+        startScanning()
     }
     
     func disconnect() {
@@ -126,6 +148,9 @@ class SensorDriver: ObservableObject {
         guard let device = connectedDevice else { return }
         let signal = mbl_mw_settings_get_battery_state_data_signal(device.board)!
         mbl_mw_datasignal_subscribe(signal, bridge(obj: self), batteryStateCallback)
+        // Read once right away so the battery level is known immediately instead of
+        // only after the first 30 second timer tick.
+        mbl_mw_datasignal_read(signal)
 
         // Create a timer to read battery level every 30000ms
         mbl_mw_timer_create_indefinite(device.board, 30000, 0, bridge(obj: self), batteryTimerCreatedCallback)
@@ -297,6 +322,9 @@ class WITMotion: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeriphe
     // Called if connection fails
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         print("Failed to connect: \(error?.localizedDescription ?? "Unknown error")")
+        DispatchQueue.main.async {
+            self.isConnecting = false
+        }
     }
     
     // Called when services are discovered
@@ -372,6 +400,9 @@ class WITMotion: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeriphe
                 writeHexStringToCharacteristic(hexString: "FFAA240100", characteristic: characteristic, peripheral: peripheral, requestResponse: true)
                 writeHexStringToCharacteristic(hexString: "FFAA000000", characteristic: characteristic, peripheral: peripheral, requestResponse: true)
 
+                // Read the battery once right away, then every 5 seconds.
+                writeHexStringToCharacteristic(hexString: "FFAA276400", characteristic: characteristic, peripheral: peripheral)
+                batteryTimer?.invalidate()
                 batteryTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { _ in
                     print("checking battery level")
                     self.writeHexStringToCharacteristic(hexString: "FFAA276400", characteristic: characteristic, peripheral: peripheral)
@@ -474,6 +505,8 @@ class WITMotion: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeriphe
     
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         connectedDevice = nil
+        batteryLevel = nil
+        isConnecting = false
         commandCharacteristic = nil
         sensorUpdateCharacteristic = nil
         batteryTimer?.invalidate()

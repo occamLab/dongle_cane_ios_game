@@ -15,6 +15,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplicationLaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
+        // Track the sensor connection app-wide so VoiceOver hears connect/disconnect
+        // announcements on every screen.
+        SensorStatus.shared.start()
+        // Show the sensor status banner above every screen by wrapping the
+        // storyboard's root navigation controller.
+        if let window = window, let root = window.rootViewController {
+            window.rootViewController = SensorStatusContainerViewController(content: root)
+        }
         return true
     }
     
