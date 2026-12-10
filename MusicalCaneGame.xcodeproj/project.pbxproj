@@ -32,7 +32,6 @@
 		95BBF203216F8A6800DDA9DB /* BeepSegmentViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 95BBF201216F8A6800DDA9DB /* BeepSegmentViewController.xib */; };
 		9815A7B1211B3E3F00A2223F /* CoreLocation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9815A7B0211B3E3F00A2223F /* CoreLocation.framework */; };
 		981823A3211A3894006A28F7 /* White.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 9818239D211A3894006A28F7 /* White.jpg */; };
-		9822A1C82CDA9AD800CFFD13 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 9822A1C72CDA9AD800CFFD13 /* GoogleService-Info.plist */; };
 		988C9CA52D0539E50063C601 /* SweepDataManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 988C9CA42D0539DD0063C601 /* SweepDataManager.swift */; };
 		98A02ACD2CEE3BFE00BEA33D /* SensorManagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98A02ACC2CEE3BFD00BEA33D /* SensorManagerView.swift */; };
 		98B8DB922112359A00BEB719 /* MobileCoreServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4959A5B32111F811006193E6 /* MobileCoreServices.framework */; };
@@ -78,7 +77,6 @@
 		95BBF201216F8A6800DDA9DB /* BeepSegmentViewController.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = BeepSegmentViewController.xib; sourceTree = "<group>"; };
 		9815A7B0211B3E3F00A2223F /* CoreLocation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreLocation.framework; path = System/Library/Frameworks/CoreLocation.framework; sourceTree = SDKROOT; };
 		9818239D211A3894006A28F7 /* White.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = White.jpg; sourceTree = "<group>"; };
-		9822A1C72CDA9AD800CFFD13 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		9822A1D62CE3E8DE00CFFD13 /* MusicalCaneGame.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MusicalCaneGame.entitlements; sourceTree = "<group>"; };
 		988C9CA42D0539DD0063C601 /* SweepDataManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SweepDataManager.swift; sourceTree = "<group>"; };
 		98A02ACC2CEE3BFD00BEA33D /* SensorManagerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorManagerView.swift; sourceTree = "<group>"; };
@@ -209,7 +207,6 @@
 				86591D8F224D049E0050816B /* SWRevealViewController.m */,
 				9582BE522167CC1D00F4209E /* MusicalCaneGame-Bridging-Header.h */,
 				E5220F4D2256634E004AE171 /* DBInterface.swift */,
-				9822A1C72CDA9AD800CFFD13 /* GoogleService-Info.plist */,
 			);
 			path = MusicalCaneGame;
 			sourceTree = "<group>";
@@ -301,7 +298,6 @@
 			files = (
 				95BBF1FF216F8A4F00DDA9DB /* MusicSegmentViewController.xib in Resources */,
 				AD6C6EFA210267B800E9D840 /* LaunchScreen.storyboard in Resources */,
-				9822A1C82CDA9AD800CFFD13 /* GoogleService-Info.plist in Resources */,
 				820EF29F239ED24C004A4BCD /* StopRecording.aiff in Resources */,
 				981823A3211A3894006A28F7 /* White.jpg in Resources */,
 				AD6C6EF7210267B800E9D840 /* Assets.xcassets in Resources */,
