@@ -14,7 +14,7 @@ import MediaPlayer
 /**
 Add sample doc for GameSetitngs
 */
-class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPickerViewDataSource {
+class GameSettingsViewController: UIViewController {
     @IBOutlet weak var giveHapticToggle: UISwitch!
     
     @IBOutlet weak var wheelChairUserLabel: UILabel!
@@ -26,9 +26,8 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
 
     @IBOutlet weak var newProfileButton: UIButton!
     var selectedProfile: String = "Default User"
-    ///Profile Picker View
-    @IBOutlet weak var profileBox: UITextField!
-    let profilePicker = UIPickerView()
+    /// Profile pop-up button
+    @IBOutlet weak var profileButton: UIButton!
     var pickerProfiles: [String] = [String]()
     /// Music Track Picker
     @IBOutlet weak var musicTrackPicker: UIButton!
@@ -40,8 +39,7 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
     let myMediaPlayer = MPMusicPlayerApplicationController.applicationQueuePlayer
     var mySong: [UInt64]?
     ///Beep Noise Declaration
-    let countBeepPicker = UIPickerView()
-    @IBOutlet weak var beepNoiseBox: UITextField!
+    @IBOutlet weak var beepNoiseButton: UIButton!
     @IBOutlet weak var selectBeepNoiseText: UILabel!
     let beepNoises = ["Begin", "Begin Record", "End Record", "Calypso", "Congestion", "General Beep",                  "Positive Beep", "Negative Beep", "Keytone", "Received", "Tink", "Tock", "Tiptoes", "Tweet"]
     let beepNoiseCodes = [1110, 1113, 1114, 1022, 1071, 1052, 1054, 1053, 1075, 1013, 1103, 1104, 1034, 1016]
@@ -50,19 +48,20 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
     var beepCountValue: Int?
     ///Cane Legnth
     @IBOutlet weak var caneLengthSlider: UISlider!
-    @IBOutlet weak var caneLengthLabel: UILabel!
+    /// Numeric entry for the cane length, kept in sync with the slider.
+    @IBOutlet weak var caneLengthField: UITextField!
     @IBOutlet weak var caneLengthText: UILabel!
     var caneLengthValue: Float?
     ///Sweep Range
     @IBOutlet weak var sweepRangeSlider: UISlider!
-    @IBOutlet weak var sweepRangeLabel: UILabel!
+    /// Numeric entry for the sweep range, kept in sync with the slider.
+    @IBOutlet weak var sweepRangeField: UITextField!
     @IBOutlet weak var sweepRangeText: UILabel!
     var sweepRangeValue: Float?
 
     // skill level/ sweep tolerance
     @IBOutlet weak var skillLevelLabel: UILabel!
-    @IBOutlet weak var skillLevelBox: UITextField!
-    let sweepTolerancePicker = UIPickerView()
+    @IBOutlet weak var skillLevelButton: UIButton!
     let sweepTolerancePickerData = ["Level 1", "Level 2", "Level 3", "Level 4", "Level 5"]
     let skillLevelSweepToTolerance = ["Level 1": 15, "Level 2": 9, "Level 3": 6, "Level 4": 4, "Level 5": 2]
     let sweepToleranceToSkillLevel = [15: "Level 1", 9: "Level 2", 6: "Level 3", 4: "Level 4", 2: "Level 5"]
@@ -101,11 +100,9 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
             self.dbInterface.insertRow(u_name: textField!.text!, u_sweep_width: 30.0, u_cane_length: 40.0, u_music: "Select Music", u_beep_noise: "Begin Record", u_music_id: "", u_sweep_tolerance: 15, u_wheelchair_user: false, u_stop_immediately: false, u_give_haptic: false)
 
             self.pickerProfiles = self.dbInterface.getAllUserNames()
-            self.profileBox.text = textField!.text!
-            UserDefaults.standard.set(self.profileBox.text, forKey: "currentProfile")
+            UserDefaults.standard.set(textField!.text!, forKey: "currentProfile")
             self.selectedProfile = textField!.text!
             self.loadOptions()
-            self.profilePicker.reloadAllComponents()
         }))
         self.present(alert, animated: true, completion: nil)
     }
@@ -116,10 +113,25 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
         - Parameter sender: The UI button itself
     */
     @IBAction func chooseMusictrack(_ sender: Any) {
-        let myMediaPickerVC = MPMediaPickerController.self(mediaTypes: MPMediaType.music)
-        myMediaPickerVC.allowsPickingMultipleItems = true
-        myMediaPickerVC.delegate = self
-        self.present(myMediaPickerVC, animated: true, completion: nil)
+        ensureAppleMusicAvailable { [weak self] in
+            self?.presentMusicPicker()
+        }
+    }
+
+    func presentMusicPicker() {
+        let picker = MPMediaPickerController(mediaTypes: .music)
+        picker.allowsPickingMultipleItems = true
+        picker.delegate = self
+
+        present(picker, animated: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self, weak picker] in
+            guard let self, let picker else { return }
+
+            // If the picker is still the presented controller, it came up fine.
+            guard self.presentedViewController !== picker else { return }
+            picker.dismiss(animated: true)
+            self.presentAppleMusicUnavailableAlert()
+        }
     }
 
     /**
@@ -130,7 +142,7 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
     */
     @IBAction func sweepRangeChanged(_ sender: UISlider) {
         sweepRangeValue = Float(sender.value)
-        sweepRangeLabel.text = String(format:"%.1f",sweepRangeValue!) + " inches"
+        sweepRangeField.text = SteppedAccessibleSlider.format(sender.value)
     }
     /**
         This function runs when the user changes the can length slider. It will
@@ -140,7 +152,29 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
     */
     @IBAction func caneLengthChanged(_ sender: UISlider) {
         caneLengthValue = Float(sender.value)
-        caneLengthLabel.text = String(format:"%.1f",caneLengthValue!) + " inches"
+        caneLengthField.text = SteppedAccessibleSlider.format(sender.value)
+    }
+
+    /**
+        Runs when the user finishes typing in a length field. Applies the typed
+        value to the matching slider, limited to the slider's range (SS-014).
+    */
+    @objc func lengthFieldEditingDidEnd(_ field: UITextField) {
+        let isCane = field === caneLengthField
+        let slider: UISlider = isCane ? caneLengthSlider : sweepRangeSlider
+        guard let typed = SteppedAccessibleSlider.parse(field.text ?? "") else {
+            // Not a number: put back the current value.
+            field.text = SteppedAccessibleSlider.format(slider.value)
+            return
+        }
+        let clamped = min(max(typed, slider.minimumValue), slider.maximumValue)
+        slider.setValue(clamped, animated: false)
+        slider.sendActions(for: .valueChanged)
+        if clamped != typed {
+            let name = isCane ? "Cane length" : "Sweep range"
+            let message = "\(name) must be between \(SteppedAccessibleSlider.format(slider.minimumValue)) and \(SteppedAccessibleSlider.format(slider.maximumValue)) inches. Set to \(SteppedAccessibleSlider.format(clamped)) inches."
+            UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, message)
+        }
     }
 
     @IBAction func stopImmediatelyStatusChanged(_ sender: UISwitch) {
@@ -151,9 +185,6 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
         giveHapticValue = sender.isOn
     }
     
-    func pickerView(pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
-        print(sweepTolerancePickerData[row])
-    }
     /**
         This function will disable and grey out all the user options on the screen
 
@@ -161,12 +192,15 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
     */
     func changeOptions(b:Bool){
         musicTrackPicker.isEnabled = b
-        beepNoiseBox.isEnabled = b
+        beepNoiseButton.isEnabled = b
         caneLengthSlider.isEnabled = b
-        caneLengthLabel.isEnabled = b
+        caneLengthField.isEnabled = b
         sweepRangeSlider.isEnabled = b
-        sweepRangeLabel.isEnabled = b
-        skillLevelBox.isEnabled = b
+        sweepRangeField.isEnabled = b
+        // Disabled text fields don't grey out on their own.
+        caneLengthField.textColor = b ? .label : .secondaryLabel
+        sweepRangeField.textColor = b ? .label : .secondaryLabel
+        skillLevelButton.isEnabled = b
         skillLevelLabel.isEnabled = b
         wheelChairUserLabel.isEnabled = b
         giveHapticLabel.isEnabled = b
@@ -186,10 +220,8 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
     func loadOptions(){
         let user_row = self.dbInterface.getRow(u_name: selectedProfile)
 
-        profileBox.text = selectedProfile
         //Change beep noise
         selectedBeepNoise = String(user_row![self.dbInterface.beep_noise])
-        beepNoiseBox.text = selectedBeepNoise
 
         //Change Music Title
         selectedSongTitle = String(user_row![self.dbInterface.music])
@@ -199,23 +231,64 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
         //For the sliders
         sweepRangeValue = Float(user_row![self.dbInterface.sweep_width])
         sweepRangeSlider.setValue(sweepRangeValue!, animated: false)
-        sweepRangeLabel.text = String(Double(sweepRangeSlider.value).roundTo(places: 1)) + " inches"
+        sweepRangeField.text = SteppedAccessibleSlider.format(sweepRangeSlider.value)
         caneLengthValue = Float(user_row![self.dbInterface.cane_length])
         caneLengthSlider.setValue(caneLengthValue!, animated: false)
-        caneLengthLabel.text = String(Double(caneLengthSlider.value).roundTo(places: 1)) + " inches"
+        caneLengthField.text = SteppedAccessibleSlider.format(caneLengthSlider.value)
         
         // User skill level
         sweepToleranceValue = Int(user_row![self.dbInterface.sweep_tolerance])
-        let skillLevel = sweepToleranceToSkillLevel[sweepToleranceValue]
-        if skillLevel != nil {
-            skillLevelBox.text = skillLevel!
-        } else {
-            skillLevelBox.text = "Level 1"
+        if sweepToleranceToSkillLevel[sweepToleranceValue] == nil {
+            sweepToleranceValue = skillLevelSweepToTolerance["Level 1"]!
         }
         stopImmediately.isOn = user_row![self.dbInterface.stop_immediately] == true
         stopImmediatelyValue = stopImmediately.isOn
         giveHapticToggle.isOn = user_row![self.dbInterface.give_haptic] == true
         giveHapticValue = giveHapticToggle.isOn
+
+        updatePopUpButtons()
+    }
+
+    /**
+        Rebuilds the profile, beep noise, and skill level pop-up menus so they show
+        the current choices. These are real buttons rather than text fields with a
+        picker, so VoiceOver announces them as pop-up buttons (SS-009).
+    */
+    func updatePopUpButtons() {
+        configurePopUpButton(profileButton, name: "Profile", options: pickerProfiles, selected: selectedProfile) { [weak self] profile in
+            guard let self = self else { return }
+            UserDefaults.standard.set(profile, forKey: "currentProfile")
+            self.selectedProfile = profile
+            self.loadOptions()
+        }
+        configurePopUpButton(beepNoiseButton, name: "Beep noise", options: beepNoises, selected: selectedBeepNoise) { [weak self] noise in
+            guard let self = self else { return }
+            self.selectedBeepNoise = noise
+            // Play the beep so the user can hear what they picked.
+            if let path = SoundViewController.getBeepPath[noise] {
+                self.beepPlayer = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+                self.beepPlayer?.play()
+            }
+        }
+        configurePopUpButton(skillLevelButton, name: "Skill level", options: sweepTolerancePickerData, selected: sweepToleranceToSkillLevel[sweepToleranceValue]) { [weak self] level in
+            guard let self = self, let tolerance = self.skillLevelSweepToTolerance[level] else { return }
+            self.sweepToleranceValue = tolerance
+        }
+    }
+
+    private func configurePopUpButton(_ button: UIButton, name: String, options: [String], selected: String?, onSelect: @escaping (String) -> Void) {
+        let actions = options.map { option in
+            UIAction(title: option, state: option == selected ? .on : .off) { [weak button] _ in
+                button?.accessibilityValue = option
+                onSelect(option)
+            }
+        }
+        button.menu = UIMenu(title: name, children: actions)
+        button.showsMenuAsPrimaryAction = true
+        // Makes this a pop-up button: the title shows the chosen option.
+        button.changesSelectionAsPrimaryAction = true
+        button.accessibilityLabel = name
+        button.accessibilityValue = selected ?? options.first
     }
 
     /**
@@ -226,6 +299,8 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
         - Parameter sender: The UI button itself
     */
     @IBAction func touchEditSave(_ sender: UIButton) {
+        // Commit a length that is still being typed before saving.
+        view.endEditing(true)
         if(isEdit){
             //We enable the user to change values
             sender.setTitle("Save", for: .normal)
@@ -234,7 +309,7 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
             //We save the values the user changed
             sender.setTitle("Edit", for: .normal)
             // TODO once we have the name picker working, put it in here
-            dbInterface.updateRow(u_name: profileBox.text!, u_sweep_width: Double(sweepRangeValue!), u_cane_length: Double(caneLengthValue!),
+            dbInterface.updateRow(u_name: selectedProfile, u_sweep_width: Double(sweepRangeValue!), u_cane_length: Double(caneLengthValue!),
                 u_music: selectedSongTitle!,
                 u_beep_noise: selectedBeepNoise!,
                 u_music_id: mySong != nil ? mySong!.map({String($0)}).joined(separator: ",") : "",   // serialize as an array
@@ -266,29 +341,25 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
         //Populate Picker
         pickerProfiles = self.dbInterface.getAllUserNames()
         print(pickerProfiles)
-        createProfilePicker()
         sweepRangeSlider.accessibilityLabel = "sweep range"
         caneLengthSlider.accessibilityLabel = "cane length"
-        self.sweepTolerancePicker.delegate = self
-        self.sweepTolerancePicker.dataSource = self
-        self.skillLevelBox.inputView = sweepTolerancePicker
-        
-        //Create pickers
-        createBeepNoisePicker(countNoisePicker: countBeepPicker)
+        configureLengthField(caneLengthField, name: "Cane length")
+        configureLengthField(sweepRangeField, name: "Sweep range")
+        // The pop-up buttons and length fields carry their own names for
+        // VoiceOver, so skip the labels in front of them.
+        selectBeepNoiseText.isAccessibilityElement = false
+        skillLevelLabel.isAccessibilityElement = false
         createToolbar()
         changeOptions(b:!isEdit)
         selectedProfile = DBInterface.shared.currentProfile
         loadOptions()
     }
 
-    func createProfilePicker() {
-        profilePicker.delegate = self
-        profilePicker.dataSource = self
-        profileBox.inputView = profilePicker
-    }
-    func createBeepNoisePicker(countNoisePicker: UIPickerView) {
-        countNoisePicker.delegate = self
-        beepNoiseBox.inputView = countNoisePicker
+    func configureLengthField(_ field: UITextField, name: String) {
+        field.keyboardType = .decimalPad
+        field.accessibilityLabel = "\(name) in inches"
+        field.addTarget(self, action: #selector(lengthFieldEditingDidEnd(_:)), for: .editingDidEnd)
+        field.widthAnchor.constraint(greaterThanOrEqualToConstant: 72).isActive = true
     }
     /**
         Defines a toolbar that enables you to pick from options and exit by selecting a done key
@@ -302,9 +373,9 @@ class GameSettingsViewController: UIViewController, UIPickerViewDelegate, UIPick
         toolbar.setItems([doneButton], animated: false)
         toolbar.isUserInteractionEnabled = true
 
-        beepNoiseBox.inputAccessoryView = toolbar
-        profileBox.inputAccessoryView = toolbar
-        skillLevelBox.inputAccessoryView = toolbar
+        // The number pad has no return key, so give it a Done button.
+        caneLengthField.inputAccessoryView = toolbar
+        sweepRangeField.inputAccessoryView = toolbar
     }
 
     @objc func dismissKeyboard() {
@@ -336,65 +407,4 @@ extension GameSettingsViewController: MPMediaPickerControllerDelegate {
         mediaPicker.dismiss(animated: true, completion: nil)
     }
 
-}
-
-extension GameSettingsViewController {
-    func numberOfComponents(in pickerView: UIPickerView) -> Int {
-        return 1
-    }
-    /**
-      return the number of options in the appropriate picker view
-    */
-    func pickerView(_ pickerView: UIPickerView, numberOfRowsInComponent component: Int) -> Int {
-        if pickerView == countBeepPicker {
-            return beepNoises.count
-        }else if(pickerView == profilePicker){
-            return pickerProfiles.count
-        } else if (pickerView == sweepTolerancePicker) {
-            return sweepTolerancePickerData.count
-        }
-        return 0
-    }
-    /**
-        return the selected option from the right view
-    */
-    func pickerView(_ pickerView: UIPickerView, titleForRow row: Int, forComponent component: Int) -> String? {
-        if pickerView == countBeepPicker {
-            return beepNoises[row]
-        }else if(pickerView == profilePicker){
-            return pickerProfiles[row]
-        } else if (pickerView == sweepTolerancePicker) {
-            print("sweep tolerance!")
-            return sweepTolerancePickerData[row]
-        }
-        return ""
-    }
-    /**
-        Load the appropriate data whenever you mouse over a row
-    */
-    func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
-        if pickerView == countBeepPicker {
-            selectedBeepNoise = beepNoises[row]
-            // saving beep noise name
-            beepNoiseBox.text = selectedBeepNoise
-            let selectedBeepNoisePath = SoundViewController.getBeepPath[selectedBeepNoise!]
-            beepPlayer = try! AVAudioPlayer(contentsOf: URL(fileURLWithPath: selectedBeepNoisePath!))
-            beepPlayer.play()
-        } else if(pickerView == profilePicker){
-            profileBox.text = pickerProfiles[row]
-            UserDefaults.standard.set(profileBox.text, forKey: "currentProfile")
-            selectedProfile = pickerProfiles[row]
-            loadOptions()
-        } else if (pickerView == sweepTolerancePicker) {
-            let level = sweepTolerancePickerData[row]
-            skillLevelBox.text = level
-
-            let sv: Int? = skillLevelSweepToTolerance[level]
-            if sv != nil {
-                sweepToleranceValue = sv!
-            } else {
-                print("sweeptolerance is nil")
-            }
-        }
-    }
 }

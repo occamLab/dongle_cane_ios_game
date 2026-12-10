@@ -90,6 +90,10 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
     var selectedSongStr: String = "Select Music"
     //Other important variable(s) not explicitly loaded from db
     var selectedSong:[Int64]?
+    /// Number of the profile's songs that were actually found in the on-device
+    /// music library. If this is 0 while `selectedSong` has ids, the songs can't
+    /// be played (e.g. Apple Music isn't available on this device).
+    var loadedSongItemCount = 0
     /**
       `DUPLICATED`
       Load a user profile into global memory using the global `selectedProfile`
@@ -110,12 +114,14 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
                     myPlaylist.append(song)
                 }
             }
+            loadedSongItemCount = myPlaylist.count
             mp.setQueue(with: MPMediaItemCollection(items: myPlaylist))
             mp.repeatMode = .all
             mp.prepareToPlay()
             currentSongButton.isEnabled = true
             currentSongButton.setTitle(user_row![self.dbInterface.music], for: .normal)
         }else{
+            loadedSongItemCount = 0
             currentSongButton.isEnabled = false
             currentSongButton.setTitle("Please select song on manage profiles screen", for: .normal)
         }
@@ -154,31 +160,44 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
     */
     @IBAction func controlButton(_ sender: Any) {
         if controlButton.titleLabel?.text == "Start" {
-            if sensorDriver.connectedDevice == nil && witMotion.connectedDevice == nil {
-                createAlert(title: "Error", message: "Please connect a sensor on the Manage Sensors page")
-            }
-            else if selectedSong != nil {
-                activityIndicator.center = self.view.center
-                activityIndicator.hidesWhenStopped = true
-                activityIndicator.activityIndicatorViewStyle = UIActivityIndicatorViewStyle.medium
-                view.addSubview(activityIndicator)
-
-                activityIndicator.startAnimating()
-                UIApplication.shared.beginIgnoringInteractionEvents()
-
-                let utterance = AVSpeechUtterance(string: "Starting")
-                utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
-                utterance.rate = 0.5
-                synth.speak(utterance)
-                NotificationCenter.default.post(name: Notification.Name(rawValue: connectionStatusChangeRequested), object: true)
-                startButtonPressed = true // music mode has started
-                SweepDataManager.shared.startDataCollection()
-            } else {
-                createAlert(title: "Error", message: "Please select song")
+            // Best-effort Apple Music availability pre-check; the alert is presented
+            // by the helper when unavailable.
+            ensureAppleMusicAvailable { [weak self] in
+                self?.startMusicMode()
             }
         } else if controlButton.titleLabel?.text == "Stop" {
             SweepDataManager.shared.stopAndUploadData()
             NotificationCenter.default.post(name: Notification.Name(rawValue: connectionStatusChangeRequested), object: false)
+        }
+    }
+
+    /// Runs the remaining start-up checks and begins a music-mode session. Only
+    /// called once Apple Music has been confirmed available.
+    private func startMusicMode() {
+        if sensorDriver.connectedDevice == nil && witMotion.connectedDevice == nil {
+            createAlert(title: "Error", message: "Please connect a sensor on the Manage Sensors page")
+        } else if selectedSong == nil {
+            createAlert(title: "Error", message: "Please select song")
+        } else if loadedSongItemCount == 0 {
+            // Guaranteed check: the profile has songs saved, but none could be found
+            // in the on-device library — typically because Apple Music isn't installed.
+            createAlert(title: "Apple Music Required", message: "The selected song couldn't be found on this device. Make sure the Apple Music app is installed and the song is available on this device, then try again.")
+        } else {
+            activityIndicator.center = self.view.center
+            activityIndicator.hidesWhenStopped = true
+            activityIndicator.activityIndicatorViewStyle = UIActivityIndicatorViewStyle.medium
+            view.addSubview(activityIndicator)
+
+            activityIndicator.startAnimating()
+            UIApplication.shared.beginIgnoringInteractionEvents()
+
+            let utterance = AVSpeechUtterance(string: "Starting")
+            utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+            utterance.rate = 0.5
+            synth.speak(utterance)
+            NotificationCenter.default.post(name: Notification.Name(rawValue: connectionStatusChangeRequested), object: true)
+            startButtonPressed = true // music mode has started
+            SweepDataManager.shared.startDataCollection()
         }
     }
     

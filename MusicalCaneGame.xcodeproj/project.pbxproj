@@ -18,6 +18,7 @@
 		824B54162F36717E0079316C /* SteppedAccessibleSlider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 824B54152F36717E0079316C /* SteppedAccessibleSlider.swift */; };
 		82A459A32F55D57F001EED3D /* FloatArrayCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82A459A22F55D57F001EED3D /* FloatArrayCache.swift */; };
 		82A459A52F55E564001EED3D /* HapticsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82A459A42F55E564001EED3D /* HapticsManager.swift */; };
+		82F286DE305AE298005255A7 /* AppleMusicAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F286DD305AE298005255A7 /* AppleMusicAvailability.swift */; };
 		82F286E0305AE298005255A7 /* SensorStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F286DF305AE298005255A7 /* SensorStatus.swift */; };
 		82F286E2305AE298005255A7 /* SensorStatusBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F286E1305AE298005255A7 /* SensorStatusBanner.swift */; };
 		86591D90224D049E0050816B /* SWRevealViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 86591D8F224D049E0050816B /* SWRevealViewController.m */; };
@@ -61,6 +62,7 @@
 		824B54152F36717E0079316C /* SteppedAccessibleSlider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SteppedAccessibleSlider.swift; sourceTree = "<group>"; };
 		82A459A22F55D57F001EED3D /* FloatArrayCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatArrayCache.swift; sourceTree = "<group>"; };
 		82A459A42F55E564001EED3D /* HapticsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticsManager.swift; sourceTree = "<group>"; };
+		82F286DD305AE298005255A7 /* AppleMusicAvailability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMusicAvailability.swift; sourceTree = "<group>"; };
 		82F286DF305AE298005255A7 /* SensorStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorStatus.swift; sourceTree = "<group>"; };
 		82F286E1305AE298005255A7 /* SensorStatusBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorStatusBanner.swift; sourceTree = "<group>"; };
 		86591D8E224D049E0050816B /* SWRevealViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SWRevealViewController.h; path = ViewControllers/SWRevealViewController.h; sourceTree = "<group>"; };
@@ -193,6 +195,7 @@
 				E5C038032268D0BD00373275 /* SensorManager.swift */,
 				98CAD5EC2CFF8AAC00E6BB8B /* ProfileDataView.swift */,
 				98C4ADDB2CED794F00CE98FA /* SensorDriver.swift */,
+				82F286DD305AE298005255A7 /* AppleMusicAvailability.swift */,
 				82F286DF305AE298005255A7 /* SensorStatus.swift */,
 				82F286E1305AE298005255A7 /* SensorStatusBanner.swift */,
 				98A02ACC2CEE3BFD00BEA33D /* SensorManagerView.swift */,
@@ -367,6 +370,7 @@
 				82A459A52F55E564001EED3D /* HapticsManager.swift in Sources */,
 				95BBF1FE216F8A4F00DDA9DB /* MusicSegmentViewController.swift in Sources */,
 				820EF296239EBA7D004A4BCD /* RecordButtonKit.swift in Sources */,
+				82F286DE305AE298005255A7 /* AppleMusicAvailability.swift in Sources */,
 				82F286E0305AE298005255A7 /* SensorStatus.swift in Sources */,
 				82F286E2305AE298005255A7 /* SensorStatusBanner.swift in Sources */,
 				824B54162F36717E0079316C /* SteppedAccessibleSlider.swift in Sources */,
