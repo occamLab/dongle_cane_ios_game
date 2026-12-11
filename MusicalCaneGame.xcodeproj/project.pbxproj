@@ -22,6 +22,7 @@
 		82F286E0305AE298005255A7 /* SensorStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F286DF305AE298005255A7 /* SensorStatus.swift */; };
 		82F286E4305AE298005255A7 /* MusicSources.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F286E3305AE298005255A7 /* MusicSources.swift */; };
 		82F286E8305AE298005255A7 /* OtherAppMusicHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F286E7305AE298005255A7 /* OtherAppMusicHelp.swift */; };
+		82F286EA305AE298005255A7 /* ArcWidthReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F286E9305AE298005255A7 /* ArcWidthReport.swift */; };
 		82F286E6305AE298005255A7 /* BuiltInSongs in Resources */ = {isa = PBXBuildFile; fileRef = 82F286E5305AE298005255A7 /* BuiltInSongs */; };
 		82F286E2305AE298005255A7 /* SensorStatusBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F286E1305AE298005255A7 /* SensorStatusBanner.swift */; };
 		86591D90224D049E0050816B /* SWRevealViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 86591D8F224D049E0050816B /* SWRevealViewController.m */; };
@@ -69,6 +70,7 @@
 		82F286DF305AE298005255A7 /* SensorStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorStatus.swift; sourceTree = "<group>"; };
 		82F286E3305AE298005255A7 /* MusicSources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicSources.swift; sourceTree = "<group>"; };
 		82F286E7305AE298005255A7 /* OtherAppMusicHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtherAppMusicHelp.swift; sourceTree = "<group>"; };
+		82F286E9305AE298005255A7 /* ArcWidthReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcWidthReport.swift; sourceTree = "<group>"; };
 		82F286E5305AE298005255A7 /* BuiltInSongs */ = {isa = PBXFileReference; lastKnownFileType = folder; path = BuiltInSongs; sourceTree = "<group>"; };
 		82F286E1305AE298005255A7 /* SensorStatusBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorStatusBanner.swift; sourceTree = "<group>"; };
 		86591D8E224D049E0050816B /* SWRevealViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SWRevealViewController.h; path = ViewControllers/SWRevealViewController.h; sourceTree = "<group>"; };
@@ -205,6 +207,7 @@
 				82F286DF305AE298005255A7 /* SensorStatus.swift */,
 				82F286E3305AE298005255A7 /* MusicSources.swift */,
 				82F286E7305AE298005255A7 /* OtherAppMusicHelp.swift */,
+				82F286E9305AE298005255A7 /* ArcWidthReport.swift */,
 				82F286E5305AE298005255A7 /* BuiltInSongs */,
 				82F286E1305AE298005255A7 /* SensorStatusBanner.swift */,
 				98A02ACC2CEE3BFD00BEA33D /* SensorManagerView.swift */,
@@ -384,6 +387,7 @@
 				82F286E0305AE298005255A7 /* SensorStatus.swift in Sources */,
 				82F286E4305AE298005255A7 /* MusicSources.swift in Sources */,
 				82F286E8305AE298005255A7 /* OtherAppMusicHelp.swift in Sources */,
+				82F286EA305AE298005255A7 /* ArcWidthReport.swift in Sources */,
 				82F286E2305AE298005255A7 /* SensorStatusBanner.swift in Sources */,
 				824B54162F36717E0079316C /* SteppedAccessibleSlider.swift in Sources */,
 				95BBF1F62168294C00DDA9DB /* GameSettingsViewController.swift in Sources */,

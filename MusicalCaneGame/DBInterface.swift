@@ -247,6 +247,29 @@ class DBInterface {
         }
     }
     
+    /// Sessions for `user` that ended between `startDate` and `endDate`, oldest
+    /// first, including their start and end times.
+    func fetchSessionData(user: String, startDate: Date, endDate: Date) -> [SessionData] {
+        let query = sweepDataTable
+            .filter(student_name == user)
+            .filter(session_end_time >= startDate && session_end_time <= endDate)
+            .order(session_start_time.asc)
+        var sessions: [SessionData] = []
+        do {
+            for row in try db!.prepare(query) {
+                let sweepData = (try? FloatArrayCache.load(from: row[sweep_data_file])) ?? []
+                sessions.append(SessionData(sweepDistances: sweepData,
+                                            targetDistance: Float(row[sweep_range]),
+                                            tolerance: Float(row[sweep_tolerance_session]),
+                                            startTime: row[session_start_time],
+                                            endTime: row[session_end_time]))
+            }
+        } catch {
+            print("error \(error.localizedDescription)")
+        }
+        return sessions
+    }
+
     func getBeaconMinors() -> [Int]{
         var minors: [Int] = []
 

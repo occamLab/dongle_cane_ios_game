@@ -17,6 +17,8 @@ struct SessionData: Identifiable {
     let sweepDistances: [Float] // Recorded sweep distances for the session
     let targetDistance: Float // Target distance for sweeps
     let tolerance: Float // Tolerance distance
+    var startTime: Date? = nil
+    var endTime: Date? = nil
 
     /// Lower bound for valid sweep distances
     var lowerBound: Float {
@@ -27,6 +29,13 @@ struct SessionData: Identifiable {
     var upperBound: Float {
         targetDistance + tolerance
     }
+
+    /// Sweeps shorter than the target range
+    var tooNarrowCount: Int { sweepDistances.filter { $0 < lowerBound }.count }
+    /// Sweeps within the target range
+    var inRangeCount: Int { sweepDistances.filter { $0 >= lowerBound && $0 <= upperBound }.count }
+    /// Sweeps wider than the target range
+    var tooWideCount: Int { sweepDistances.filter { $0 > upperBound }.count }
 }
 
 
@@ -49,8 +58,19 @@ class ProfileDataViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         addChildViewController(profileDataView)
-        profileDataView.view.frame = self.view.bounds
-        self.view.addSubview(profileDataView.view)
+        // Pin to this view's edges so the content resizes with it. A fixed frame
+        // kept the storyboard/screen size, which pushed the bottom of the screen
+        // (including the Export button) below the visible area.
+        let hostedView = profileDataView.view!
+        hostedView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(hostedView)
+        NSLayoutConstraint.activate([
+            hostedView.topAnchor.constraint(equalTo: view.topAnchor),
+            hostedView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            hostedView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            hostedView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
+        profileDataView.didMove(toParentViewController: self)
     }
 }
 
@@ -109,6 +129,7 @@ struct ProfileDataView: View {
     @State private var endDate: Date = Date()
     @StateObject var dataLoader: ProfileDataModel
     @State private var selectedSession = 1
+    @State private var showingExport = false
 
     
     init(studentName: String) {
@@ -200,10 +221,15 @@ struct ProfileDataView: View {
                             )
                         }
                     }
-                    Button("Export Graph") {
-                        //TODO: Export graph as png or pdf or something here
+                    Button("Export PDF…") {
+                        showingExport = true
                     }
                     .padding()
+                    .sheet(isPresented: $showingExport) {
+                        ArcWidthExportView(studentName: dataLoader.studentName,
+                                           startDate: startDate,
+                                           endDate: endDate)
+                    }
                 }
                 .onChange(of: startDate) { oldValue, newValue in
                     let oneDay: TimeInterval = 60 * 60 * 24 // seconds in a day
