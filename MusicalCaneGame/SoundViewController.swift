@@ -89,7 +89,7 @@ class SoundViewController: UIViewController, UICollisionBehaviorDelegate {
 
     //Other important variable(s) not explicitly loaded from db
     var selectedBeepNoisePath: String?
-    var beepPlayer: AVAudioPlayer!
+    var beepPlayer: AVAudioPlayer?
 
     /**
       Load a user profile into global memory using the global `selectedProfile`
@@ -101,10 +101,24 @@ class SoundViewController: UIViewController, UICollisionBehaviorDelegate {
         //Get beep noise
         selectedBeepStr = String(user_row![self.dbInterface.beep_noise])
         if(selectedBeepStr != "Select Beep"){
-            selectedBeepNoisePath = SoundViewController.getBeepPath[selectedBeepStr]
-            try! AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback)
-            beepPlayer = try! AVAudioPlayer(contentsOf: URL(fileURLWithPath: selectedBeepNoisePath!))
-            beepPlayer.prepareToPlay()
+            try? AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback)
+            // The beeps are iOS system sounds. If one can't be loaded (unknown
+            // name, or the file isn't there, as in the Simulator), leave beeps
+            // off instead of crashing; Start then explains the problem.
+            beepPlayer = nil
+            selectedBeepNoisePath = nil
+            if let path = SoundViewController.getBeepPath[selectedBeepStr] {
+                do {
+                    let player = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+                    player.prepareToPlay()
+                    beepPlayer = player
+                    selectedBeepNoisePath = path
+                } catch {
+                    print("Could not load beep \(selectedBeepStr) at \(path): \(error)")
+                }
+            } else {
+                print("Unknown beep noise: \(selectedBeepStr)")
+            }
         }
     }
 
@@ -143,7 +157,7 @@ class SoundViewController: UIViewController, UICollisionBehaviorDelegate {
                 
                 SweepDataManager.shared.startDataCollection()
             } else{
-                createAlert(title: "Error", message: "You have not selected a beep noise.")
+                createAlert(title: "Error", message: "The beep noise for this profile couldn't be loaded. Choose a different beep noise on the Manage Profiles screen.")
             }
         } else if controlButton.titleLabel?.text == "Stop" {
             numSweeps = 0
@@ -303,7 +317,7 @@ class SoundViewController: UIViewController, UICollisionBehaviorDelegate {
                 synth.speak(utterance)
             } else {
                 // beep mode
-                beepPlayer.play()
+                beepPlayer?.play()
             }
         }
     }
