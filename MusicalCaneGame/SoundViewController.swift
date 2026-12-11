@@ -34,9 +34,18 @@ class SoundViewController: UIViewController, UICollisionBehaviorDelegate {
     ///Declare db to load options `DUPLICATED`
     let dbInterface = DBInterface.shared
     ///Helpful dictionary to find path from beep string
+    /// Beep names that were changed, mapped old name -> new name. Profiles
+    /// saved with an old name are updated when the database opens.
+    /// "Begin Record"/"End Record" sounded like a recording feature (SS-004);
+    /// "Rising Chime"/"Falling Chime" are placeholders until APH's design team
+    /// (Dot 6) provides final names. To rename again, add old -> new entries
+    /// here (keeping the earlier ones) and update the names below.
+    static let renamedBeeps = ["Begin Record": "Rising Chime",
+                               "End Record": "Falling Chime"]
+
     static var getBeepPath = ["Begin": "/System/Library/Audio/UISounds/jbl_begin.caf",
-                            "Begin Record": "/System/Library/Audio/UISounds/begin_record.caf",
-                            "End Record": "/System/Library/Audio/UISounds/end_record.caf",
+                            "Rising Chime": "/System/Library/Audio/UISounds/begin_record.caf",
+                            "Falling Chime": "/System/Library/Audio/UISounds/end_record.caf",
                             "Calypso": "/System/Library/Audio/UISounds/New/Calypso.caf",
                             "Congestion": "/System/Library/Audio/UISounds/ct-congestion.caf",
                             "General Beep": "/System/Library/Audio/UISounds/SIMToolkitGeneralBeep.caf",

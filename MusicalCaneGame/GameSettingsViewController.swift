@@ -45,7 +45,7 @@ class GameSettingsViewController: UIViewController {
     ///Beep Noise Declaration
     @IBOutlet weak var beepNoiseButton: UIButton!
     @IBOutlet weak var selectBeepNoiseText: UILabel!
-    let beepNoises = ["Begin", "Begin Record", "End Record", "Calypso", "Congestion", "General Beep",                  "Positive Beep", "Negative Beep", "Keytone", "Received", "Tink", "Tock", "Tiptoes", "Tweet"]
+    let beepNoises = ["Begin", "Rising Chime", "Falling Chime", "Calypso", "Congestion", "General Beep",                  "Positive Beep", "Negative Beep", "Keytone", "Received", "Tink", "Tock", "Tiptoes", "Tweet"]
     let beepNoiseCodes = [1110, 1113, 1114, 1022, 1071, 1052, 1054, 1053, 1075, 1013, 1103, 1104, 1034, 1016]
     var selectedBeepNoise: String?
 
@@ -101,7 +101,7 @@ class GameSettingsViewController: UIViewController {
 
         alert.addAction(UIAlertAction(title: "OK",style: .default, handler: {[weak alert] (_) in let textField = alert?.textFields![0]
 
-            self.dbInterface.insertRow(u_name: textField!.text!, u_sweep_width: 30.0, u_cane_length: 40.0, u_music: "Select Music", u_beep_noise: "Begin Record", u_music_id: "", u_sweep_tolerance: 15, u_wheelchair_user: false, u_stop_immediately: false, u_give_haptic: false)
+            self.dbInterface.insertRow(u_name: textField!.text!, u_sweep_width: 30.0, u_cane_length: 40.0, u_music: "Select Music", u_beep_noise: "Rising Chime", u_music_id: "", u_sweep_tolerance: 15, u_wheelchair_user: false, u_stop_immediately: false, u_give_haptic: false)
 
             self.pickerProfiles = self.dbInterface.getAllUserNames()
             UserDefaults.standard.set(textField!.text!, forKey: "currentProfile")

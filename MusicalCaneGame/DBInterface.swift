@@ -118,11 +118,15 @@ class DBInterface {
                     t.column(self.stop_immediately)
                     t.column(self.give_haptic)
                 })
+                // update profiles that use a beep that has since been renamed
+                for (oldName, newName) in SoundViewController.renamedBeeps {
+                    try db.run(self.users.filter(self.beep_noise == oldName).update(self.beep_noise <- newName))
+                }
                 // if there are no rows, add a default user
                 let count = try db.scalar(self.users.count)
                 // AUTHCHANGE: make sure this works
                 if (count == 0) {
-                    insertRow(u_name: "Default User", u_sweep_width: 20, u_cane_length: 40, u_music: "Select Music", u_beep_noise: "Begin Record", u_music_id: "", u_sweep_tolerance: 15, u_wheelchair_user: false, u_stop_immediately: false, u_give_haptic: false)
+                    insertRow(u_name: "Default User", u_sweep_width: 20, u_cane_length: 40, u_music: "Select Music", u_beep_noise: "Rising Chime", u_music_id: "", u_sweep_tolerance: 15, u_wheelchair_user: false, u_stop_immediately: false, u_give_haptic: false)
                 }
                 try self.db!.run(self.beaconMappings.create(ifNotExists: true) { t in
                     t.column(self.name)
