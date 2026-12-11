@@ -46,6 +46,47 @@ extension UIViewController {
 }
 
 
+/// Shared wording and behaviour for the "Keep Music Playing For" setting: how
+/// long music keeps playing after each good sweep before it pauses (SS-011).
+/// Saved per profile; the Music Mode slider starts at the profile's value and
+/// changes made there are not saved.
+enum MusicPlayPeriod {
+    static let defaultSeconds = 4.0
+    static let minimumSeconds: Float = 1
+    static let maximumSeconds: Float = 10
+    /// Half-second steps keep the value easy to read and announce (SS-013).
+    static let step: Float = 0.5
+    static let title = "Keep Music Playing For"
+    static let helpText = "After each good sweep, the music keeps playing this long. If the next good sweep doesn't come in time, the music pauses. Longer times are more forgiving."
+
+    static func secondsText(_ seconds: Float) -> String {
+        let number = SteppedAccessibleSlider.format(seconds)
+        return seconds == 1 ? "\(number) second" : "\(number) seconds"
+    }
+
+    static func snapped(_ seconds: Float) -> Float {
+        return min(max((seconds / step).rounded() * step, minimumSeconds), maximumSeconds)
+    }
+
+    static func configure(_ slider: SteppedAccessibleSlider) {
+        slider.minimumValue = minimumSeconds
+        slider.maximumValue = maximumSeconds
+        slider.step = step
+        slider.accessibilityLabel = "Keep music playing for"
+        slider.accessibilityValueFormatter = { "\(secondsText($0)) after each good sweep" }
+    }
+
+    static func makeHelpLabel() -> UILabel {
+        let help = UILabel()
+        help.text = helpText
+        help.font = UIFont.preferredFont(forTextStyle: .footnote)
+        help.adjustsFontForContentSizeCategory = true
+        help.textColor = .secondaryLabel
+        help.numberOfLines = 0
+        return help
+    }
+}
+
 /**
   Music View Controller
   `DUPLICATED` means this also appears on the Sound View Controller
@@ -127,6 +168,8 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
         playerName.text = selectedProfile
         isWheelchairUser = user_row![dbInterface.wheelchair_user]
         stopImmediately = user_row![dbInterface.stop_immediately]
+        musicPlayPeriodSlider.setValue(MusicPlayPeriod.snapped(Float(user_row![dbInterface.music_play_period])), animated: false)
+        updateMusicPlayPeriod()
         //Change Music Title
         musicPlayer?.stop()
         musicPlayer = nil
@@ -158,12 +201,27 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
         updateHelpAffordances()
     }
     
-    @IBOutlet weak var musicPlayPeriodSlider: UISlider!
+    /// "Keep Music Playing For": starts at the profile's value each time the
+    /// profile is loaded. Changes here last for this visit only (not saved).
+    @IBOutlet weak var musicPlayPeriodSlider: SteppedAccessibleSlider!
 
     @IBAction func musicPlayPeriodSlider(_ sender: UISlider) {
-        musicPlayPeriod = Double(sender.value).roundTo(places: 2)
-        playPeriodText.text = String(Double(musicPlayPeriod).roundTo(places: 2)) + " seconds"
-        sender.accessibilityValue = playPeriodText.text
+        let snapped = MusicPlayPeriod.snapped(sender.value)
+        if snapped != sender.value {
+            sender.setValue(snapped, animated: false)
+        }
+        updateMusicPlayPeriod()
+    }
+
+    private func updateMusicPlayPeriod() {
+        musicPlayPeriod = Double(musicPlayPeriodSlider.value)
+        playPeriodText.text = MusicPlayPeriod.secondsText(musicPlayPeriodSlider.value)
+    }
+
+    private func configureMusicPlayPeriodSlider() {
+        MusicPlayPeriod.configure(musicPlayPeriodSlider)
+        // Explain the setting under the slider (SS-011).
+        (musicPlayPeriodSlider.superview as? UIStackView)?.addArrangedSubview(MusicPlayPeriod.makeHelpLabel())
     }
     
     func readyToSweep() {
@@ -270,11 +328,7 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
     */
     override func viewDidLoad() {
         super.viewDidLoad()
-        musicPlayPeriod = Double(musicPlayPeriodSlider.value).roundTo(places: 2)
-        playPeriodText.text = String(Double(musicPlayPeriod).roundTo(places: 2)) + " seconds"
-        musicPlayPeriodSlider.accessibilityValue = playPeriodText.text
-        musicPlayPeriodSlider.accessibilityLabel = "music play period"
-
+        configureMusicPlayPeriodSlider()
         selectedProfile = DBInterface.shared.currentProfile
         loadProfile()
         animator = UIDynamicAnimator(referenceView: self.view)

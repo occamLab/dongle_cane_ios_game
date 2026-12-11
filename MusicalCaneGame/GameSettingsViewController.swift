@@ -23,6 +23,11 @@ class GameSettingsViewController: UIViewController {
     @IBOutlet weak var stopImmediately: UISwitch!
     var stopImmediatelyValue = false
     var giveHapticValue = false
+    /// "Keep Music Playing For" (built in code; see `addMusicPlayPeriodControls`).
+    let musicPlayPeriodSlider = SteppedAccessibleSlider()
+    let musicPlayPeriodTitleLabel = UILabel()
+    let musicPlayPeriodValueLabel = UILabel()
+    var musicPlayPeriodValue = MusicPlayPeriod.defaultSeconds
 
     @IBOutlet weak var newProfileButton: UIButton!
     var selectedProfile: String = "Default User"
@@ -275,6 +280,9 @@ class GameSettingsViewController: UIViewController {
         wheelChairUserLabel.isEnabled = b
         giveHapticLabel.isEnabled = b
         stopImmediately.isEnabled = b
+        musicPlayPeriodSlider.isEnabled = b
+        musicPlayPeriodTitleLabel.isEnabled = b
+        musicPlayPeriodValueLabel.isEnabled = b
         giveHapticToggle.isEnabled = b
         
 
@@ -329,6 +337,9 @@ class GameSettingsViewController: UIViewController {
             sweepToleranceValue = skillLevelSweepToTolerance["Level 1"]!
         }
         stopImmediately.isOn = user_row![self.dbInterface.stop_immediately] == true
+        musicPlayPeriodValue = Double(MusicPlayPeriod.snapped(Float(user_row![self.dbInterface.music_play_period])))
+        musicPlayPeriodSlider.setValue(Float(musicPlayPeriodValue), animated: false)
+        musicPlayPeriodValueLabel.text = MusicPlayPeriod.secondsText(Float(musicPlayPeriodValue))
         stopImmediatelyValue = stopImmediately.isOn
         giveHapticToggle.isOn = user_row![self.dbInterface.give_haptic] == true
         giveHapticValue = giveHapticToggle.isOn
@@ -403,7 +414,8 @@ class GameSettingsViewController: UIViewController {
                 u_sweep_tolerance: Double(sweepToleranceValue),
                 u_wheelchair_user: false,
                 u_stop_immediately: stopImmediatelyValue,
-                u_give_haptic: giveHapticValue)
+                u_give_haptic: giveHapticValue,
+                u_music_play_period: musicPlayPeriodValue)
             isEdit = true
         }
         changeOptions(b:!isEdit)
@@ -437,9 +449,48 @@ class GameSettingsViewController: UIViewController {
         selectBeepNoiseText.isAccessibilityElement = false
         skillLevelLabel.isAccessibilityElement = false
         createToolbar()
+        addMusicPlayPeriodControls()
         changeOptions(b:!isEdit)
         selectedProfile = DBInterface.shared.currentProfile
         loadOptions()
+    }
+
+    /// Adds the "Keep Music Playing For" setting just above "Stop music on bad
+    /// sweep", since the two settings work together.
+    func addMusicPlayPeriodControls() {
+        guard let stopRow = stopImmediately.superview,
+              let mainStack = stopRow.superview as? UIStackView,
+              let index = mainStack.arrangedSubviews.index(of: stopRow) else { return }
+
+        for label in [musicPlayPeriodTitleLabel, musicPlayPeriodValueLabel] {
+            label.font = UIFont.preferredFont(forTextStyle: .body)
+            label.adjustsFontForContentSizeCategory = true
+            label.numberOfLines = 0
+            // The slider announces the title and value itself.
+            label.isAccessibilityElement = false
+        }
+        musicPlayPeriodTitleLabel.text = MusicPlayPeriod.title
+        musicPlayPeriodValueLabel.setContentHuggingPriority(.required, for: .horizontal)
+        let header = UIStackView(arrangedSubviews: [musicPlayPeriodTitleLabel, musicPlayPeriodValueLabel])
+        header.spacing = 10
+
+        MusicPlayPeriod.configure(musicPlayPeriodSlider)
+        musicPlayPeriodSlider.addTarget(self, action: #selector(musicPlayPeriodChanged(_:)), for: .valueChanged)
+
+        let section = UIStackView(arrangedSubviews: [header, musicPlayPeriodSlider, MusicPlayPeriod.makeHelpLabel()])
+        section.axis = .vertical
+        section.spacing = 6
+        mainStack.insertArrangedSubview(section, at: index)
+        section.widthAnchor.constraint(equalTo: mainStack.widthAnchor).isActive = true
+    }
+
+    @objc func musicPlayPeriodChanged(_ sender: UISlider) {
+        let snapped = MusicPlayPeriod.snapped(sender.value)
+        if snapped != sender.value {
+            sender.setValue(snapped, animated: false)
+        }
+        musicPlayPeriodValue = Double(snapped)
+        musicPlayPeriodValueLabel.text = MusicPlayPeriod.secondsText(snapped)
     }
 
     func configureLengthField(_ field: UITextField, name: String) {

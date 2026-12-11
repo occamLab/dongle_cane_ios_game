@@ -46,6 +46,8 @@ class DBInterface {
     let stop_immediately: SQLite.Expression<Bool> = Expression<Bool>("stop_immediately")
     let give_haptic: SQLite.Expression<Bool> = Expression<Bool>("give_haptic")
     let beacons_enabled: SQLite.Expression<Bool> = Expression<Bool>("beacons_enabled")
+    /// Music Mode "Keep Music Playing For", in seconds.
+    let music_play_period: SQLite.Expression<Double> = Expression<Double>("music_play_period")
 
     // column names for beacon Ids
     let beaconMinor: SQLite.Expression<Int> = Expression<Int>("beaconminor")
@@ -74,19 +76,42 @@ class DBInterface {
         return UserDefaults.standard.string(forKey: "currentProfile") ?? defaultUserName
     }
     
+    /// Current schema version, stored in the database's `user_version`.
+    static let schemaVersion: Int64 = 3
+
+    /// Brings an existing Users table up to date. Must run after the table is
+    /// created. Each step checks before changing anything, so it is safe on
+    /// fresh installs (whose table already has every column) and on databases
+    /// whose version number was never recorded.
     func migrateIfNeeded(db: Connection) throws {
+        // v2: haptics setting
+        try addColumnIfMissing(db: db, table: "Users", column: "give_haptic",
+                               definition: "INTEGER NOT NULL DEFAULT 0")
+        // v3: "Keep Music Playing For" setting
+        try addColumnIfMissing(db: db, table: "Users", column: "music_play_period",
+                               definition: "REAL NOT NULL DEFAULT \(MusicPlayPeriod.defaultSeconds)")
+
         let version = try db.scalar("PRAGMA user_version") as! Int64
-
-        if version < 2 {
-            try db.run("""
-                ALTER TABLE Users
-                ADD COLUMN give_haptic INTEGER NOT NULL DEFAULT 0;
-            """)
-
-            try db.run("PRAGMA user_version = 2")
+        if version < DBInterface.schemaVersion {
+            try db.run("PRAGMA user_version = \(DBInterface.schemaVersion)")
         }
     }
     
+    /// Adds a column to an existing table unless it's already there. Checking
+    /// first makes this safe on fresh installs, where the table was just
+    /// created with the column.
+    func addColumnIfMissing(db: Connection, table: String, column: String, definition: String) throws {
+        var exists = false
+        for row in try db.prepare("PRAGMA table_info(\(table))") {
+            if let name = row[1] as? String, name == column {
+                exists = true
+            }
+        }
+        if !exists {
+            try db.run("ALTER TABLE \(table) ADD COLUMN \(column) \(definition)")
+        }
+    }
+
     private init() {
         let path = NSSearchPathForDirectoriesInDomains(
             .documentDirectory, .userDomainMask, true
@@ -99,9 +124,7 @@ class DBInterface {
             return
         }
 
-        // this will silently fail if the table doesn't exist yet.  That's okay.  We will create the table below
-        try? migrateIfNeeded(db: db!)
-       
+
         do {
             if let db = db {
                 // create the table if it doesn't exist
@@ -117,7 +140,15 @@ class DBInterface {
                     t.column(self.wheelchair_user)
                     t.column(self.stop_immediately)
                     t.column(self.give_haptic)
+                    t.column(self.music_play_period, defaultValue: MusicPlayPeriod.defaultSeconds)
                 })
+                // Add any columns that older databases are missing. Don't let a
+                // failure here stop the rest of the setup below.
+                do {
+                    try migrateIfNeeded(db: db)
+                } catch {
+                    print("database migration failed: \(error)")
+                }
                 // update profiles that use a beep that has since been renamed
                 for (oldName, newName) in SoundViewController.renamedBeeps {
                     try db.run(self.users.filter(self.beep_noise == oldName).update(self.beep_noise <- newName))
@@ -171,7 +202,7 @@ class DBInterface {
     func getRow(u_name: String) -> Row?{
         if (db != nil) {
             do {
-                let rows = try self.db!.prepare(self.users.select(name, sweep_width, cane_length, music, beep_noise, music_id, sweep_tolerance, beacons_enabled, wheelchair_user, stop_immediately, give_haptic)
+                let rows = try self.db!.prepare(self.users.select(name, sweep_width, cane_length, music, beep_noise, music_id, sweep_tolerance, beacons_enabled, wheelchair_user, stop_immediately, give_haptic, music_play_period)
                                                 .filter(name == u_name))
                 for row in rows {
                     return row
@@ -414,12 +445,13 @@ class DBInterface {
         }
     }
     
-    func updateRow(u_name: String, u_sweep_width: Double, u_cane_length: Double, u_music: String, u_beep_noise: String, u_music_id: String, u_sweep_tolerance: Double, u_wheelchair_user: Bool, u_stop_immediately: Bool, u_give_haptic: Bool) {
+    func updateRow(u_name: String, u_sweep_width: Double, u_cane_length: Double, u_music: String, u_beep_noise: String, u_music_id: String, u_sweep_tolerance: Double, u_wheelchair_user: Bool, u_stop_immediately: Bool, u_give_haptic: Bool, u_music_play_period: Double) {
         // Update all values except the Beacon enabled flag
         do {
             try self.db!.run(self.users.filter(name == u_name)
                 .update(sweep_width <- u_sweep_width,
-                        cane_length <- u_cane_length, music <- u_music, beep_noise <- u_beep_noise, music_id <- u_music_id, sweep_tolerance <- u_sweep_tolerance, wheelchair_user <- u_wheelchair_user, stop_immediately <- u_stop_immediately, give_haptic <- u_give_haptic))
+                        cane_length <- u_cane_length, music <- u_music, beep_noise <- u_beep_noise, music_id <- u_music_id, sweep_tolerance <- u_sweep_tolerance, wheelchair_user <- u_wheelchair_user, stop_immediately <- u_stop_immediately, give_haptic <- u_give_haptic,
+                        music_play_period <- u_music_play_period))
         } catch {
             print("error updating users table: \(error)")
         }

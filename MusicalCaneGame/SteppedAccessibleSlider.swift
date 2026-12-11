@@ -12,6 +12,11 @@ class SteppedAccessibleSlider: UISlider {
 
     var step: Float = 1.0
 
+    /// Builds what VoiceOver reads for a value. Defaults to inches.
+    var accessibilityValueFormatter: (Float) -> String = { "\(SteppedAccessibleSlider.format($0)) inches" } {
+        didSet { updateAccessibilityValue() }
+    }
+
 
     private func commonInit() {
         // run once on creation
@@ -62,7 +67,7 @@ class SteppedAccessibleSlider: UISlider {
     }
 
     private func updateAccessibilityValue() {
-        accessibilityValue = "\(SteppedAccessibleSlider.format(value)) inches"
+        accessibilityValue = accessibilityValueFormatter(value)
     }
 
     private static let formatter: NumberFormatter = {
