@@ -76,6 +76,9 @@ enum MusicPlayPeriod {
         slider.accessibilityValueFormatter = { "\(secondsText($0)) after each good sweep" }
     }
 
+    /// Text for the info pop-up on the Music Mode screen.
+    static let gameScreenInfo = helpText + "\n\nThis starts at the value saved in the student's profile. Changes made here last only until you leave Music Mode."
+
     static func makeHelpLabel() -> UILabel {
         let help = UILabel()
         help.text = helpText
@@ -111,16 +114,54 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
         OtherAppMusicHelpViewController.present(from: self)
     }
 
-    /// Shows a Help button (and tap-for-help on the song button) when the
-    /// profile plays music from another app.
+    /// Info button next to the song button; shown only for "Music from another app".
+    private let otherAppInfoButton = UIButton(type: .infoLight)
+
+    /// Puts the info button right after the song button, matching the
+    /// "Keep Music Playing For" info button.
+    private func addOtherAppInfoButton() {
+        guard let stack = currentSongButton.superview as? UIStackView,
+              let index = stack.arrangedSubviews.index(of: currentSongButton) else { return }
+        otherAppInfoButton.accessibilityLabel = "About music from another app"
+        otherAppInfoButton.addTarget(self, action: #selector(showOtherAppHelp), for: .touchUpInside)
+        otherAppInfoButton.setContentHuggingPriority(.required, for: .horizontal)
+        otherAppInfoButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        otherAppInfoButton.isHidden = true
+
+        stack.removeArrangedSubview(currentSongButton)
+        currentSongButton.removeFromSuperview()
+        // Wrap long titles (e.g. at large text sizes) instead of cutting them
+        // off in the middle; the storyboard height becomes a minimum.
+        if let title = currentSongButton.titleLabel {
+            title.numberOfLines = 0
+            title.lineBreakMode = .byWordWrapping
+            title.textAlignment = .center
+            for constraint in currentSongButton.constraints
+            where constraint.firstAttribute == .height && constraint.secondItem == nil && constraint.relation == .equal {
+                constraint.isActive = false
+                currentSongButton.heightAnchor.constraint(greaterThanOrEqualToConstant: constraint.constant).isActive = true
+            }
+            currentSongButton.heightAnchor.constraint(greaterThanOrEqualTo: title.heightAnchor, constant: 8).isActive = true
+        }
+        // Equal flexible space on both sides keeps the song title centered with
+        // the info button right after it.
+        currentSongButton.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        let leading = UIView(), trailing = UIView()
+        let row = UIStackView(arrangedSubviews: [leading, currentSongButton, otherAppInfoButton, trailing])
+        row.spacing = 4
+        row.alignment = .center
+        stack.insertArrangedSubview(row, at: index)
+        leading.widthAnchor.constraint(equalTo: trailing.widthAnchor).isActive = true
+    }
+
+    /// Shows the info button (and tap-for-help on the song button) only when
+    /// the profile plays music from another app.
     private func updateHelpAffordances() {
         if case .otherApp = musicSelection {
-            let help = UIBarButtonItem(title: "Help", style: .plain, target: self, action: #selector(showOtherAppHelp))
-            help.accessibilityLabel = "Help with music from another app"
-            navigationItem.rightBarButtonItem = help
+            otherAppInfoButton.isHidden = false
             currentSongButton.accessibilityHint = "Shows how to use music from another app."
         } else {
-            navigationItem.rightBarButtonItem = nil
+            otherAppInfoButton.isHidden = true
             currentSongButton.accessibilityHint = nil
         }
     }
@@ -220,8 +261,56 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
 
     private func configureMusicPlayPeriodSlider() {
         MusicPlayPeriod.configure(musicPlayPeriodSlider)
-        // Explain the setting under the slider (SS-011).
-        (musicPlayPeriodSlider.superview as? UIStackView)?.addArrangedSubview(MusicPlayPeriod.makeHelpLabel())
+        addMusicPlayPeriodInfoButton()
+    }
+
+    /// Puts an info button after the "Keep Music Playing For" title. The
+    /// explanation is in a pop-up to keep the game screen short (SS-011).
+    private func addMusicPlayPeriodInfoButton() {
+        guard let header = playPeriodText.superview as? UIStackView,
+              let titleLabel = header.arrangedSubviews.first(where: { $0 !== playPeriodText }) as? UILabel else { return }
+
+        let infoButton = UIButton(type: .infoLight)
+        infoButton.accessibilityLabel = "About Keep Music Playing For"
+        infoButton.addTarget(self, action: #selector(showMusicPlayPeriodInfo), for: .touchUpInside)
+        infoButton.setContentHuggingPriority(.required, for: .horizontal)
+        infoButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        // Title, then the info button right after it, then flexible space.
+        let spacer = UIView()
+        spacer.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
+        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        header.removeArrangedSubview(titleLabel)
+        titleLabel.removeFromSuperview()
+        let titleRow = UIStackView(arrangedSubviews: [titleLabel, infoButton, spacer])
+        titleRow.spacing = 4
+        titleRow.alignment = .center
+        header.insertArrangedSubview(titleRow, at: 0)
+        musicPlayPeriodHeader = header
+        updateMusicPlayPeriodHeaderLayout()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self], action: #selector(updateMusicPlayPeriodHeaderLayout))
+
+        // Tapping the title also shows the explanation.
+        titleLabel.isUserInteractionEnabled = true
+        titleLabel.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(showMusicPlayPeriodInfo)))
+    }
+
+    private weak var musicPlayPeriodHeader: UIStackView?
+
+    /// Side by side normally; title above the value at accessibility text
+    /// sizes, where side by side squeezed the title to a few letters per line.
+    @objc private func updateMusicPlayPeriodHeaderLayout() {
+        guard let header = musicPlayPeriodHeader else { return }
+        let stacked = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        header.axis = stacked ? .vertical : .horizontal
+        header.distribution = stacked ? .fill : .fillEqually
+        header.alignment = stacked ? .leading : .fill
+    }
+
+    @objc private func showMusicPlayPeriodInfo() {
+        let alert = UIAlertController(title: MusicPlayPeriod.title, message: MusicPlayPeriod.gameScreenInfo, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))
+        present(alert, animated: true, completion: nil)
     }
     
     func readyToSweep() {
@@ -328,7 +417,12 @@ class MusicViewController: UIViewController, UICollisionBehaviorDelegate {
     */
     override func viewDidLoad() {
         super.viewDidLoad()
+        if let stack = view.subviews.first(where: { $0 is UIStackView }) as? UIStackView {
+            embedMainStackInScrollView(stack, topSpacing: 8)
+        }
+        letEmbeddedSensorManagerGrow()
         configureMusicPlayPeriodSlider()
+        addOtherAppInfoButton()
         selectedProfile = DBInterface.shared.currentProfile
         loadProfile()
         animator = UIDynamicAnimator(referenceView: self.view)

@@ -189,6 +189,11 @@ class SoundViewController: UIViewController, UICollisionBehaviorDelegate {
     */
     override func viewDidLoad() {
         super.viewDidLoad()
+        // Let the screen scroll and the progress bars grow with large text.
+        if let stack = view.subviews.first(where: { $0 is UIStackView }) as? UIStackView {
+            embedMainStackInScrollView(stack, topSpacing: 15)
+        }
+        letEmbeddedSensorManagerGrow()
         //Load the options from the database
         loadProfile()
         numSweeps = 0

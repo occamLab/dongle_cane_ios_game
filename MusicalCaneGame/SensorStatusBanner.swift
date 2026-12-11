@@ -64,6 +64,10 @@ final class SensorStatusBannerView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        // The banner is on every screen. At the largest accessibility text
+        // sizes it took up a third of the screen and pushed game controls off
+        // it, so cap its text a little below the maximum.
+        maximumContentSizeCategory = .accessibilityMedium
         backgroundColor = .secondarySystemBackground
 
         iconView.translatesAutoresizingMaskIntoConstraints = false
